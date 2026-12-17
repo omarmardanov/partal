@@ -12,6 +12,16 @@ describe("parseQuery", () => {
     expect(parseQuery("колодки Toyota Camry").partType).toBe("Tormoz bəndi");
   });
 
+  it("understands parts, makes and models written in Russian", () => {
+    expect(parseQuery("радиатор Тойота Камри 2016 2.5")).toEqual({
+      brand: "Toyota", model: "Camry", year: 2016, engine: "2.5", partType: "Radiator",
+    });
+    expect(parseQuery("тормозная колодка").partType).toBe("Tormoz bəndi");
+    expect(parseQuery("КПП").partType).toBe("Digər");
+    expect(parseQuery("бензонасос").partType).toBe("Yanacaq pompası");
+    expect(parseQuery("ремень ГРМ").partType).toBe("Vaxt kəməri");
+  });
+
   it("returns nulls for free text", () => {
     expect(parseQuery("salam")).toEqual({ brand: null, model: null, year: null, engine: null, partType: null });
   });
