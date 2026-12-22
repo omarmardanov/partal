@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    // Товары: покупатели видят только live, продавец — свои (включая черновики).
+    match /products/{productId} {
+      allow read: if resource.data.status == 'live'
+                  || (signedIn() && resource.data.sellerId == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.sellerId == request.auth.uid;
+      allow update: if signedIn()
+                    && resource.data.sellerId == request.auth.uid
+                    && request.resource.data.sellerId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.sellerId == request.auth.uid;
+    }
+
+    // Профиль продавца: контакты публичны (их показывают покупателю), пишет только владелец.
+    match /sellers/{uid} {
+      allow read: if true;
+      allow create, update: if signedIn() && request.auth.uid == uid;
+      allow delete: if false;
+
+      // Счётчик обращений: пишет анонимный покупатель, но только +1 к contacts/views.
+      match /events/{day} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create: if request.resource.data.keys().hasOnly(['contacts', 'views'])
+                      && request.resource.data.values().hasOnly([1]);
+        allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['contacts', 'views'])
+                      && (request.resource.data.get('contacts', 0) - resource.data.get('contacts', 0)) in [0, 1]
+                      && (request.resource.data.get('views', 0) - resource.data.get('views', 0)) in [0, 1];
+        allow delete: if false;
+      }
+    }
+  }
+}
